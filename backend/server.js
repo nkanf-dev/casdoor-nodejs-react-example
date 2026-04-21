@@ -13,7 +13,7 @@
 // limitations under the License.
 
 const url = require('url')
-const { SDK } = require('casdoor-nodejs-sdk');
+const {SDK, createNodeCompanion} = require('casdoor-nodejs-sdk');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -64,11 +64,21 @@ const authCfg = {
 const sdk = new SDK(authCfg);
 
 const app = express();
+const companionRuntimeDir = path.resolve(__dirname, '.runtime', 'casdoor');
+const companion = createNodeCompanion({
+  baseDir: companionRuntimeDir,
+  serverUrl: authCfg.endpoint,
+  clientId: authCfg.clientId,
+  sdk,
+  deviceId: 'casdoor-nodejs-react-example',
+  deviceName: 'Casdoor Node.js React Example',
+});
 
 app.use(cors({
   origin: 'http://localhost:9000',
   credentials: true
 }))
+app.use(express.json());
 
 app.get('/', (req, res) => {
   fs.readFile(path.resolve(__dirname, './index.html'), (err, data) => {
@@ -85,13 +95,35 @@ app.get('/api/getUserInfo', (req, res) => {
   res.send(JSON.stringify(user));
 });
 
+app.post('/api/signout', (req, res) => {
+  companion.clearSession().then(() => {
+    res.json({status: 'ok'});
+  }).catch((error) => {
+    res.status(500).json({
+      status: 'error',
+      msg: error.message,
+    });
+  });
+});
+
 app.post('*', (req, res) => {
   let urlObj = url.parse(req.url, true).query;
   sdk.getAuthToken(urlObj.code).then(response => {
     console.log(response)
     const accessToken = response.access_token;
-    // const refresh_token = response.refresh_token;
-    res.send(JSON.stringify({ token: accessToken }));
+    companion.setAccessToken(accessToken).then(() => {
+      res.send(JSON.stringify({ token: accessToken }));
+    }).catch((error) => {
+      res.status(500).json({
+        status: 'error',
+        msg: error.message,
+      });
+    });
+  }).catch((error) => {
+    res.status(500).json({
+      status: 'error',
+      msg: error.message,
+    });
   });
 });
 

@@ -64,9 +64,13 @@ function App() {
   }
 
   function signOut() {
-    sessionStorage.removeItem("token");
-    setTokenReceived(false);
-    window.location.href = "http://localhost:9000";
+    fetch("http://localhost:8080/api/signout", {
+      method: "POST",
+    }).finally(() => {
+      sessionStorage.removeItem("token");
+      setTokenReceived(false);
+      window.location.href = "http://localhost:9000";
+    });
   }
 
   return (
